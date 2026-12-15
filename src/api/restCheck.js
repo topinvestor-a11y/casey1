@@ -17,9 +17,18 @@ const HOURS_TABLE = {
   "R1": { day: [11 * 60, 19 * 60, false], night: [21 * 60, 5 * 60, true] },
   "N": { day: [6 * 60, 18 * 60, false], night: null },
   "N1": { day: [6 * 60, 18 * 60, false], night: null },
+  // Codes added with the 12/07 roster
+  "1F": { day: [7 * 60, 19 * 60, false], night: [19 * 60, 7 * 60, true] },
+  "M": { day: [7 * 60, 19 * 60, false], night: [19 * 60, 7 * 60, true] },
+  "6E": { day: [6 * 60, 14 * 60, false], night: null },
+  "6V": { day: [6 * 60, 14 * 60, false], night: null },
+  "10E": { day: [10 * 60, 18 * 60, false], night: null },
+  "20W": { day: null, night: [20 * 60, 8 * 60, true] },
 };
 
-const MIN_REST_HOURS = 12;
+// Minimum rest between two adjacent-day shifts. (The exported function names
+// still say "Twelve" so existing imports keep working; the value is what counts.)
+const MIN_REST_HOURS = 8;
 
 function getShiftBounds(code, period) {
   const entry = HOURS_TABLE[code];
@@ -56,8 +65,8 @@ function formatDateShared(dateStr) {
 }
 
 // Checks whether `empId` gaining (date, code, period) would leave less than
-// 12 hours of rest against whatever they already have on the adjacent day
-// (in either direction). Returns an error message string, or null if fine.
+// MIN_REST_HOURS of rest against whatever they already have on the adjacent
+// day (in either direction). Returns an error message string, or null if fine.
 //
 // Two rules, both kept:
 // 1. The original rule — a 야간 shift immediately followed by a 주간 shift
@@ -65,7 +74,7 @@ function formatDateShared(dateStr) {
 //    the exact hours, since that pattern is never acceptable here.
 // 2. The newer rule — any other combination is checked against the real
 //    clock hours for the codes involved, and blocked if it leaves under
-//    12 hours of rest (this also catches 주간→주간 cases the old rule
+//    MIN_REST_HOURS of rest (this also catches 주간→주간 cases the old rule
 //    didn't cover).
 async function checkTwelveHourRest(db, empId, empName, date, code, period) {
   if (!code || code === "비번") return null;
