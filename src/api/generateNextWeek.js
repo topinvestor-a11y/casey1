@@ -186,3 +186,5 @@ export async function handleGenerateNextWeek(request, env) {
     weekEnd: weekDates[6],
   });
 }
+
+export { rosterFor };
