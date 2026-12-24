@@ -4,6 +4,7 @@ import { handleRespond, handleCancel } from "./api/requestActions.js";
 import { handleGenerateNextWeek } from "./api/generateNextWeek.js";
 import { handleReplaceEmployee, handleSetShift, handleGetShiftLog } from "./api/admin.js";
 import { handleFindSwapBridge } from "./api/swapBridge.js";
+import { handleVacantShifts, handleVacancyCandidates, handleRetireEmployee } from "./api/vacancies.js";
 
 // Simple manual router. Cloudflare recommends this unified Worker +
 // static-assets shape for new projects in 2026 — one entry point that
@@ -64,7 +65,15 @@ export default {
       if (pathname === "/api/admin/find-swap-bridge" && method === "POST") {
         return await handleFindSwapBridge(request, env);
       }
-
+      if (pathname === "/api/admin/vacant-shifts" && method === "POST") {
+        return await handleVacantShifts(request, env);
+      }
+      if (pathname === "/api/admin/vacancy-candidates" && method === "POST") {
+        return await handleVacancyCandidates(request, env);
+      }
+      if (pathname === "/api/admin/retire-employee" && method === "POST") {
+        return await handleRetireEmployee(request, env);
+      }      
       if (pathname.startsWith("/api/")) {
         return Response.json({ error: "요청한 API를 찾을 수 없어요." }, { status: 404 });
       }
