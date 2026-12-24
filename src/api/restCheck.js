@@ -84,7 +84,7 @@ async function checkTwelveHourRest(db, empId, empName, date, code, period) {
     .prepare("SELECT code, period FROM shifts WHERE date = ? AND emp_id = ?")
     .bind(nextDate, empId)
     .first();
-  if (next) {
+  if (next && next.code !== "비번") {
     if (period === "야간" && next.period === "주간") {
       return `${empName}님이 ${formatDateShared(nextDate)}에 주간 근무가 있어서, 밤을 새고 바로 이어지는 근무가 돼요. 교환할 수 없어요.`;
     }
@@ -99,7 +99,7 @@ async function checkTwelveHourRest(db, empId, empName, date, code, period) {
     .prepare("SELECT code, period FROM shifts WHERE date = ? AND emp_id = ?")
     .bind(prevDate, empId)
     .first();
-  if (prev) {
+  if (prev && prev.code !== "비번") {
     if (prev.period === "야간" && period === "주간") {
       return `${empName}님이 ${formatDateShared(prevDate)}에 야간 근무가 있어서, 밤을 새고 바로 이어지는 근무가 돼요. 교환할 수 없어요.`;
     }
@@ -131,7 +131,7 @@ async function checkRestForFinalStates(db, empId, empName, finalStates) {
     } else {
       next = await db.prepare("SELECT code, period FROM shifts WHERE date = ? AND emp_id = ?").bind(nextDate, empId).first();
     }
-    if (next) {
+    if (next && next.code !== "비번") {
       if (cur.period === "야간" && next.period === "주간") {
         return `${empName}님이 ${formatDateShared(nextDate)}에 주간 근무가 있어서, 밤을 새고 바로 이어지는 근무가 돼요. 교환할 수 없어요.`;
       }
@@ -148,7 +148,7 @@ async function checkRestForFinalStates(db, empId, empName, finalStates) {
     } else {
       prev = await db.prepare("SELECT code, period FROM shifts WHERE date = ? AND emp_id = ?").bind(prevDate, empId).first();
     }
-    if (prev) {
+    if (prev && prev.code !== "비번") {
       if (prev.period === "야간" && cur.period === "주간") {
         return `${empName}님이 ${formatDateShared(prevDate)}에 야간 근무가 있어서, 밤을 새고 바로 이어지는 근무가 돼요. 교환할 수 없어요.`;
       }
