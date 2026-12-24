@@ -36,13 +36,32 @@ export async function handleReplaceEmployee(request, env) {
   if (!retiring) {
     return Response.json({ error: "해당 직원을 찾을 수 없어요." }, { status: 404 });
   }
-  if (!retiring.active) {
-    return Response.json({ error: "이미 퇴사 처리된 직원이에요." }, { status: 409 });
-  }
 
-  const anchor = await db.prepare("SELECT seat, grp FROM anchor_week WHERE emp_id = ?").bind(retiringEmpId).first();
+  // The rotation seat lives in one table per roster version (see
+  // generateNextWeek.js). Hand it over in every table that exists.
+  // A retired employee (active = 0) can still be replaced as long as their
+  // seat has not been handed to someone else yet.
+  const tableRes = await db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('anchor_week', 'anchor_week_v2', 'anchor_week_v3')"
+    )
+    .all();
+  const anchorTables = tableRes.results.map((r) => r.name).sort();
+
+  const held = [];
+  let anchor = null;
+  for (const table of anchorTables) {
+    const row = await db.prepare(`SELECT seat, grp FROM ${table} WHERE emp_id = ?`).bind(retiring.id).first();
+    if (row) {
+      held.push(table);
+      anchor = row; // names sort oldest to newest, so the newest roster wins
+    }
+  }
   if (!anchor) {
-    return Response.json({ error: "이 직원은 순환 자리 정보가 없어서 자동 교체할 수 없어요." }, { status: 409 });
+    return Response.json(
+      { error: "이 직원은 순환 자리 정보가 없어요. 이미 교체된 직원일 수 있어요." },
+      { status: 409 }
+    );
   }
 
   // Create the new employee.
@@ -54,9 +73,10 @@ export async function handleReplaceEmployee(request, env) {
 
   // Retire the old employee and hand off the seat.
   await db.batch([
-    db.prepare("UPDATE employees SET active = 0 WHERE id = ?").bind(retiringEmpId),
-    db.prepare("UPDATE anchor_week SET emp_id = ? WHERE emp_id = ?").bind(newEmpId, retiringEmpId),
+    db.prepare("UPDATE employees SET active = 0 WHERE id = ?").bind(retiring.id),
+    ...held.map((table) => db.prepare(`UPDATE ${table} SET emp_id = ? WHERE emp_id = ?`).bind(newEmpId, retiring.id)),
   ]);
+  await touchChanged(db);
 
   return Response.json({
     retired: { id: retiring.id, name: retiring.name },
