@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { fetchBootstrap, fetchRefresh, fetchRefreshCheck, createRequest, respondToRequest, cancelRequest, generateNextWeek, replaceEmployee, setShift, fetchShiftLog, findSwapBridge } from "./api";
+import { RetireEmployeeCard, VacantShiftsPanel } from "./AdminVacancies.jsx";
 
 const APP_NAME = "우리 근무표";
 const TAG_HUES = ["#3E6B49", "#46527D", "#C68A3D", "#8A5A6B", "#3E7A78", "#7A6B3E", "#5B5B8A"];
@@ -1378,7 +1379,8 @@ function AdminView({ employees, requests, codeTable, weeks, labelFor, onReplace,
         onSetShift={onSetShift}
         onRefresh={refreshAll}
       />
-
+      <RetireEmployeeCard pin={pin} employees={employees} onRefresh={refreshAll} />
+      <VacantShiftsPanel pin={pin} initialMonday={latestMonday} onRefresh={refreshAll} />
       <ShiftEditLog log={shiftLog} loading={logLoading} error={logError} onRefresh={() => loadLog(pin)} />
 
       <SwapBridgeFinder employees={employees} weekMonday={latestMonday} pin={pin} />
