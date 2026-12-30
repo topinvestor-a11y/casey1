@@ -1328,6 +1328,12 @@ function AdminView({ employees, requests, codeTable, weeks, labelFor, onReplace,
               {e.name} ({e.group === "A" ? "A조" : "B조"} {e.seat}번)
             </option>
           ))}
+          {/* 퇴사 처리만 해둔 직원의 자리도 이어받을 수 있게 목록 아래에 표시 */}
+          {employees.filter((e) => e.active === false).map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name} (퇴사·휴직)
+            </option>
+          ))}
         </select>
       </Field>
 
