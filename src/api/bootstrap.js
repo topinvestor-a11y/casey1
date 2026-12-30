@@ -13,7 +13,7 @@ export async function handleBootstrap(env) {
   // history — without this, every poll re-reads every week ever generated,
   // and that grows without bound as weeks pile up (this is what blew past
   // D1's free-tier daily row-read limit).
-  const [employees, codeRows, shifts, requests, anchorRows] = await Promise.all([
+  const [employees, codeRows, shifts, requests, anchorRows, anchorV2Rows] = await Promise.all([
     db.prepare("SELECT id, name, active FROM employees ORDER BY id").all(),
     db.prepare("SELECT code, day_label, night_label FROM code_table").all(),
     db
@@ -37,6 +37,7 @@ export async function handleBootstrap(env) {
       )
       .all(),
     db.prepare("SELECT emp_id, seat, grp FROM anchor_week").all(),
+    db.prepare("SELECT emp_id, seat, grp FROM anchor_week_v2").all(),
   ]);
 
   const codeTable = {};
@@ -49,12 +50,20 @@ export async function handleBootstrap(env) {
     anchorByEmp[r.emp_id] = { seat: r.seat, group: r.grp };
   }
 
+  // Seats used from the 12/07 week on.
+  const anchorV2ByEmp = {};
+  for (const r of anchorV2Rows.results) {
+    anchorV2ByEmp[r.emp_id] = { seat: r.seat, group: r.grp };
+  }
+
   return Response.json({
     employees: employees.results.map((e) => ({
       ...e,
       active: !!e.active,
       seat: anchorByEmp[e.id] ? anchorByEmp[e.id].seat : null,
       group: anchorByEmp[e.id] ? anchorByEmp[e.id].group : null,
+      seatV2: anchorV2ByEmp[e.id] ? anchorV2ByEmp[e.id].seat : null,
+      groupV2: anchorV2ByEmp[e.id] ? anchorV2ByEmp[e.id].group : null,
     })),
     codeTable,
     shifts: shifts.results.map((s) => ({ ...s, swappable: !!s.swappable })),
