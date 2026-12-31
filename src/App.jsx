@@ -105,6 +105,7 @@ const SHIFT_HOURS = {
   "N": { 주간: 12, 야간: 0 }, "N1": { 주간: 12, 야간: 0 },
   "1F": { 주간: 12, 야간: 12 }, "20W": { 주간: 12, 야간: 12 },
   "6E": { 주간: 8, 야간: 8 }, "6V": { 주간: 8, 야간: 8 }, "10E": { 주간: 8, 야간: 8 },
+  "7W": { 주간: 12, 야간: 0 },
 };
 function shiftHours(code, period) {
   const entry = SHIFT_HOURS[code];
@@ -144,6 +145,38 @@ function advanceSeat(seat, steps, group) {
 // `employees` carries each person's seat/group as of the anchor week —
 // this rotates that forward to whichever week (by its Monday date) is
 // actually being displayed, so the on-screen order tracks the real rotation.
+// 그 주에 쓰는 근무 원본(generateNextWeek.js 와 동일)으로 조와 자리 번호를 계산.
+// 12/07 주부터는 v2(A조 1~18번, B조 19~34번), 그 이전은 기존 원본.
+const ROSTER_V2_START = "2026-12-07";
+const V2_SEATS = {
+  A: Array.from({ length: 18 }, (_, i) => i + 1),
+  B: Array.from({ length: 16 }, (_, i) => i + 19),
+};
+const ROSTER_V3_START = "2027-01-11";
+const V3_SEATS = {
+  A: Array.from({ length: 18 }, (_, i) => i + 1),
+  B: Array.from({ length: 14 }, (_, i) => i + 19),
+};
+function seatInfo(e, weekMonday) {
+  if (weekMonday && weekMonday >= ROSTER_V3_START) {
+    if (e.seatV3 == null || !e.groupV3) return { seat: null, group: null };
+    const order = V3_SEATS[e.groupV3];
+    const idx = order.indexOf(e.seatV3);
+    const offset = Math.round(daysBetween(ROSTER_V3_START, weekMonday) / 7);
+    return { seat: idx === -1 ? e.seatV3 : order[(idx + offset) % order.length], group: e.groupV3 };
+  }
+  if ((!weekMonday || weekMonday >= ROSTER_V2_START) && e.seatV2 != null && e.groupV2) {
+    let seat = e.seatV2;
+    const order = V2_SEATS[e.groupV2];
+    const idx = order.indexOf(seat);
+    if (weekMonday && idx !== -1) {
+      const offset = Math.round(daysBetween(ROSTER_V2_START, weekMonday) / 7);
+      seat = order[(idx + offset) % order.length];
+    }
+    return { seat, group: e.groupV2 };
+  }
+  return { seat: rotatedSeat(e, weekMonday), group: e.group };
+}
 function rotatedSeat(e, weekMonday) {
   if (e.seat == null || !e.group) return null;
   if (!weekMonday) return e.seat;
@@ -151,11 +184,12 @@ function rotatedSeat(e, weekMonday) {
   return advanceSeat(e.seat, weekOffset, e.group);
 }
 
-// A조(1~19번) → B조(20~35번) 순서로, 각 그룹 안에서는 그 주의 회전된 자리
-// 번호 순서로. 자리 정보가 없는 직원(퇴사 등)은 맨 뒤로.
+// A조 → B조 순서로, 각 그룹 안에서는 그 주의 회전된 자리 번호 순서로.
+// 자리 정보가 없는 직원은 맨 뒤로.
 function seatSortKey(e, weekMonday) {
-  if (e.group === "A") return [0, rotatedSeat(e, weekMonday)];
-  if (e.group === "B") return [1, rotatedSeat(e, weekMonday)];
+  const { seat, group } = seatInfo(e, weekMonday);
+  if (group === "A") return [0, seat];
+  if (group === "B") return [1, seat];
   return [2, e.id];
 }
 function sortBySeat(list, weekMonday) {
@@ -209,7 +243,8 @@ const CODE_HOURS = {
   "3": { day: "07:00–19:00", night: "19:00–07:00" },
   "5": { day: "07:00–19:00", night: "19:00–07:00" },
   "5A": { day: "07:00–19:00", night: "19:00–07:00" },
-  "10E": { day: "10:00–18:00", night: null },
+  "10E": { day: "10:00–18:00", night: "22:00–06:00" },
+  "7W": { day: "07:00–19:00", night: null },
   "6E": { day: "06:00–14:00", night: null },
   "6V": { day: "06:00–14:00", night: null },
   "20W": { day: null, night: "20:00–08:00" },
@@ -922,7 +957,8 @@ function Legend() {
       {open && (
         <div style={{ marginTop: 10, fontSize: 12.5, color: "var(--ink-soft)", display: "grid", gap: 6 }}>
           <div><ShiftChip shift={{ code: "야", period: "주간", label: "" }} compact /> 1F,1B,1D,1,3,5,5A: <span style={{ fontFamily: "var(--font-mono)" }}>(주/야 12HRS, 07~19, 19~07)</span></div>
-          <div><ShiftChip shift={{ code: "10E", period: "주간", label: "주간10E" }} compact /> 10E: <span style={{ fontFamily: "var(--font-mono)" }}>1000-1800</span> — 10시 에코부스 출근.</div>
+          <div><ShiftChip shift={{ code: "10E", period: "주간", label: "주간10E" }} compact /> 10E: <span style={{ fontFamily: "var(--font-mono)" }}>1000-1800 · 2200-0600(야간)</span> — 10시 에코부스 출근.</div>
+          <div>7W: <span style={{ fontFamily: "var(--font-mono)" }}>0700-1900</span></div>
           <div><ShiftChip shift={{ code: "6E", period: "주간", label: "주간6E" }} compact /> 6E: <span style={{ fontFamily: "var(--font-mono)" }}>0600-1400</span> — 06시 에코부스 출근.</div>
           <div><ShiftChip shift={{ code: "20W", period: "야간", label: "야간20W" }} compact /> 20W: <span style={{ fontFamily: "var(--font-mono)" }}>2000-0800(야간) — 20시 웍스루 출근.</span></div>
           <div><ShiftChip shift={{ code: "6V", period: "주간", label: "주간6V" }} compact /> 6V: <span style={{ fontFamily: "var(--font-mono)" }}>0600-1400(월~금)</span> — 06시 비지터 출근, 평일 주간 전용, 토·일요일은 배정하지 않아요.</div>
@@ -1325,7 +1361,7 @@ function AdminView({ employees, requests, codeTable, weeks, labelFor, onReplace,
           <option value="">직원 선택</option>
           {activeEmployees.map((e) => (
             <option key={e.id} value={e.id}>
-              {e.name} ({e.group === "A" ? "A조" : "B조"} {e.seat}번)
+              {e.name} ({seatInfo(e, latestMonday).group === "A" ? "A조" : "B조"} {seatInfo(e, latestMonday).seat}번)
             </option>
           ))}
           {/* 퇴사 처리만 해둔 직원의 자리도 이어받을 수 있게 목록 아래에 표시 */}
@@ -1371,7 +1407,7 @@ function AdminView({ employees, requests, codeTable, weeks, labelFor, onReplace,
 
       {lastResult && (
         <div className="card" style={{ padding: 10, fontSize: 12.5, color: "var(--ink-soft)", background: "var(--surface-2)" }}>
-          {lastResult.retired.name}님 → {lastResult.hired.name}님으로 교체 완료 ({lastResult.hired.group === "A" ? "A조" : "B조"} {lastResult.hired.seat}번)
+          {lastResult.retired.name}님 → {lastResult.hired.name}님으로 교체 완료 ({lastResult.hired.group === "A" ? "A조" : "B조"} {seatInfo({ seatV2: lastResult.hired.seat, groupV2: lastResult.hired.group, seatV3: lastResult.hired.seat, groupV3: lastResult.hired.group }, latestMonday).seat}번)
         </div>
       )}
       </div>
