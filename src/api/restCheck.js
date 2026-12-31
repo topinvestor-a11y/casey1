@@ -22,7 +22,8 @@ const HOURS_TABLE = {
   "M": { day: [7 * 60, 19 * 60, false], night: [19 * 60, 7 * 60, true] },
   "6E": { day: [6 * 60, 14 * 60, false], night: null },
   "6V": { day: [6 * 60, 14 * 60, false], night: null },
-  "10E": { day: [10 * 60, 18 * 60, false], night: null },
+  "10E": { day: [10 * 60, 18 * 60, false], night: [22 * 60, 6 * 60, true] },
+  "7W": { day: [7 * 60, 19 * 60, false], night: null },
   "20W": { day: null, night: [20 * 60, 8 * 60, true] },
 };
 
